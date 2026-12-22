@@ -1,0 +1,58 @@
+{
+  "version": "1.0",
+  "frozen_at": "2026-12-22",
+  "note": "口径冻结基线。任何改动须先更新 CHANGELOG 新条目并重跑 smoke_backtest.py / parity/replay_fills.py / parity/official_cmp.py 且全 PASS，然后同步更新本清单。",
+  "constants": {
+    "core.engine.FEE_TAKER": "0.0005",
+    "core.engine.FEE_MAKER": "0.0002",
+    "core.engine.START_BALANCE": 2000000,
+    "core.engine.VENUE": "BINANCE",
+    "core.engine default_leverage": "8",
+    "core.engine margin_init": "0.125",
+    "core.engine margin_maint": "0.05",
+    "core.engine min_notional": "5 USDT",
+    "core.engine max_quantity": "1000000",
+    "data.kline_loader.DEFAULT_ZIP_ROOT": "C:\\Users\\29331\\ql_zips",
+    "data.kline_loader.DEFAULT_DATA_ROOT": "C:\\Users\\29331\\Desktop\\量化人机协同\\data\\一分钟K线_全币池近一年"
+  },
+  "fill_model": {
+    "prob_fill_on_limit": 1.0,
+    "prob_slippage": 0.0,
+    "latency_model": "None (zero latency)"
+  },
+  "files_sha256": {
+    "core/engine.py": "46029d02bf7910f87a934e8bb23f395cb7389e7526f44f3527f2916e6e55e0c7",
+    "data/kline_loader.py": "778724607edcdcb4f04763784f0854255f572c6b2294f9fd3c8eb402ee46acd3",
+    "tests/invariants.py": "7f9d83fbf5bdd8dfb6c0ce8a4a70745b6740d18d794cd2ecd81e2dda2b3c171c",
+    "parity/replay_fills.py": "8cd610be09bf915b228ef97ac81c088efe63b5339fd8b2c8c25fff6fd7e19b6d",
+    "parity/official_cmp.py": "f38c162cf84917bbf2f2afdf29892b72ebf191d8dee9b85e68944512a2beabe8",
+    "smoke_backtest.py": "4b456c78c5e33a67505412a1d9d68b1c38c21604b7f355307711038cf49fc584"
+  },
+  "verification_baseline": {
+    "smoke": {
+      "symbol": "BTCUSDT 2026-11",
+      "bars": 43200,
+      "probe_roundtrips": 1,
+      "invariant_violations": 0,
+      "pnl_u": -0.0592,
+      "fee": "taker 5bp"
+    },
+    "live_parity_2026-12-20": {
+      "symbols": 7,
+      "fills": 1769,
+      "checks_passed": "5/5",
+      "real_price_in_bar_range": 1.0,
+      "qty_match": 1.0,
+      "taker_fee_diff_median_bp": 0.0,
+      "px_diff_median_bp": -3.06,
+      "engine_lag_median_sec": 34
+    },
+    "official_cmp_2026-11": {
+      "BTCUSDT": {"fills": 4020, "positions": 2010, "pnl_net": -138.0487, "comm": 136.1028},
+      "ETHUSDT": {"fills": 4208, "positions": 2104, "pnl_net": -4.5153, "comm": 4.0615},
+      "official_vs_precomp": "PASS per-fill",
+      "official_vs_vanilla": "PASS per-fill",
+      "fee_diff_check": "0.000000"
+    }
+  }
+}

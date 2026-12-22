@@ -28,6 +28,21 @@
 
 ---
 
+## E-008 | 2026-12-22 | `待回填` | chore: 口径冻结基线 v1.0（BASELINE.md + 守卫 tests/test_frozen.py）
+
+- **改动**：
+  - 新增 `BASELINE.md`：口径冻结基线 v1.0（引擎/账户、数据/时间、撮合语义、验证基线、已知边界、变更流程）。
+  - 新增 `tests/frozen_manifest.json`：冻结常量 + 6 个冻结文件 sha256 + 验证基线数字。
+  - 新增 `tests/test_frozen.py`：常量与哈希守卫（`python tests/test_frozen.py` 可独立跑，也可被 pytest 收集）。
+  - `README.md` 顶部加冻结声明与 `BASELINE.md` 链接。
+- **原因**：用户确认框架口径固定，后续不再改动。
+- **口径影响**：无（只新增文档与守卫，未改任何引擎/数据代码）。
+- **验证**：`.venv\Scripts\python.exe tests\test_frozen.py` → `PASS —— 常量与 6 个冻结文件哈希全部一致，口径未被改动。`
+- **Review 要点**：
+  1. 冻结范围是口径承载文件（`core/engine.py`、`data/kline_loader.py`、`tests/invariants.py`、`parity/replay_fills.py`、`parity/official_cmp.py`、`smoke_backtest.py`）；`run_multi.py` / notebook 为运行器，未纳入哈希。
+  2. 哈希按当前工作区字节（CRLF）计算；若换行或格式化会触发守卫 FAIL，属预期。
+  3. 变更流程见 `BASELINE.md` §6。
+
 ## E-007 | 2026-12-22 | `0038539` | test: 官方 EMACross 示例策略对拍（official vs 自实现 vs 裸引擎）
 
 - **改动**：
