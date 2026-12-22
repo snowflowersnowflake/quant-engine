@@ -28,7 +28,7 @@
 
 ---
 
-## E-008 | 2026-12-22 | `待回填` | chore: 口径冻结基线 v1.0（BASELINE.md + 守卫 tests/test_frozen.py）
+## E-008 | 2026-12-22 | `c6da1c1` | chore: 口径冻结基线 v1.0（BASELINE.md + 守卫 tests/test_frozen.py）
 
 - **改动**：
   - 新增 `BASELINE.md`：口径冻结基线 v1.0（引擎/账户、数据/时间、撮合语义、验证基线、已知边界、变更流程）。
