@@ -21,8 +21,11 @@ from nautilus_trader.model.objects import Currency, Money, Price, Quantity
 VENUE = Venue("BINANCE")
 
 # 六号回测口径常量（与线上基线对齐，改这里即可，不要散落在策略里）
-FEE_TAKER = Decimal("0.00045")
-FEE_MAKER = Decimal("0.00035")
+# 费率取自东京机 fills.csv 逐笔反推的**实际**扣费（2026-12-17→12-22，6460 笔）：
+#   taker 隐含 5.0 bp（90% 分位 0.000500）、maker 隐含 2.0 bp（90% 分位 0.000200）
+# 旧脚本用的 4.5/3.5 bp 与账户实际档位不符，maker 侧会把成本高估 75%，故此处以实盘为准。
+FEE_TAKER = Decimal("0.0005")
+FEE_MAKER = Decimal("0.0002")
 START_BALANCE = 2_000_000  # 单位 USDT，10^6 精度下等价于 2000 U
 
 

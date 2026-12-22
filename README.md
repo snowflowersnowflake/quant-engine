@@ -24,7 +24,7 @@ data/kline_loader.py     1m zip -> Bar；ts_event 用 bar 收盘时刻，杜绝�
 core/engine.py           引擎/标的/账户/费率装配（费率等口径常量只改这里）
 tests/invariants.py      前视偏差硬断言：成交不早于信号、出场不早于入场、决策不用未来 bar
 strategy/                六号自有策略（待迁移，唯一策略逻辑来源）
-parity/                  线上 fills.csv 对拍（待建）
+parity/                  线上 fills.csv 对拍（已跑通，结论见 parity/README.md）
 smoke_backtest.py        管线冒烟：BTCUSDT 2026-11 一个最小往返探针
 ```
 
@@ -43,9 +43,23 @@ smoke_backtest.py        管线冒烟：BTCUSDT 2026-11 一个最小往返探针
 3. t 时刻只读 <= t 的数据，指标预热用历史段，禁止回看整段数组；
 4. 口径变更后必须用东京机真实成交窗口（`data/slip/fills.csv`）做线上对拍。
 
+## 费率口径（已按实盘校准）
+
+逐笔反推东京机 fills.csv 实际扣费（2026-12-04→12-22，6460 笔）：**taker 5.0bp / maker 2.0bp**。
+旧脚本的 4.5/3.5bp 不符账户档位（maker 侧高估成本 75%），已按实盘修正 `core/engine.py`。
+少数币存在交易所零费率活动（真实扣费≈0.01bp），引擎仍按标准 5/2bp 计，属保守。
+
+## 对拍结论（2026-12-20，7 币 1769 笔）
+
+数据对齐 100%、数量一致 100%、价差中位 -3.06bps 且仅为分钟振幅 20.6%、
+taker 隐含费率差中位 0.000bp、成交时刻中位晚 34s → 5 项判定全 PASS。
+细节与已知边界见 `parity/README.md`。
+
 ## 待办
 
 - [ ] 迁移六号首仓/加仓/冷却/选池逻辑到 `strategy/`（逐函数对齐线上 v7.7.x）
 - [ ] 多币并行：按币分片多进程，合并回合流（沿用 16 核分片方式，参数走环境变量）
-- [ ] `parity/`：fills.csv 同窗口逐笔比价/量/时刻
+- [x] `parity/`：fills.csv 同窗口逐笔比价/量/时刻（一阶段已 PASS）
+- [ ] 对拍二阶段：限价单重放（maker 腿记 2bp）+ 逐笔 aggTrades/ticks 窗口收紧滑点
 - [ ] 资金费、滑点模型（ticks aggTrades 窗口）接入
+- [ ] 零费率活动币的按币按日费率表（若需精确）
