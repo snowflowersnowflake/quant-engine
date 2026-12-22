@@ -1,0 +1,51 @@
+# 开源回测框架（NautilusTrader 裁判层 + 六号自有策略）
+
+目标：根治"每次回测引擎口径不一致 / 前视出场"问题。
+**NautilusTrader 只作为数据回放、撮合、订单生命周期与记账的事件引擎，不使用它的现成策略模板；六号策略逻辑自己写。**
+
+## 环境
+
+- Python 3.13（本机），虚拟环境 `.venv`
+- 安装：`.venv\Scripts\python.exe -m pip install -r requirements.txt`
+- 已验证版本：nautilus_trader 1.231.0（cp313 win_amd64 原生 wheel，无需 WSL/Docker）
+
+## 数据
+
+1 分钟 K 线 zip（币安 `open_time,open,high,low,close,volume,...` 表头），按 `<SYM>-1m-<YYYY-MM>.zip` 命名。
+加载器按顺序查找：
+
+1. `C:\Users\29331\ql_zips`
+2. `C:\Users\29331\Desktop\量化人机协同\data\一分钟K线_全币池近一年`
+
+## 目录
+
+```
+data/kline_loader.py     1m zip -> Bar；ts_event 用 bar 收盘时刻，杜绝隐性前视
+core/engine.py           引擎/标的/账户/费率装配（费率等口径常量只改这里）
+tests/invariants.py      前视偏差硬断言：成交不早于信号、出场不早于入场、决策不用未来 bar
+strategy/                六号自有策略（待迁移，唯一策略逻辑来源）
+parity/                  线上 fills.csv 对拍（待建）
+smoke_backtest.py        管线冒烟：BTCUSDT 2026-11 一个最小往返探针
+```
+
+## 运行冒烟
+
+```powershell
+.venv\Scripts\python.exe smoke_backtest.py BTCUSDT 2026-11
+```
+
+预期：43200 根 bar，1 笔探针往返，不变量违例 0，期末权益扣 taker 手续费。
+
+## 铁律
+
+1. 任何成交时刻 >= 信号 bar 收盘时刻；
+2. 任何层 exit_ts > entry_ts，跑完自动断言，违例即结果作废；
+3. t 时刻只读 <= t 的数据，指标预热用历史段，禁止回看整段数组；
+4. 口径变更后必须用东京机真实成交窗口（`data/slip/fills.csv`）做线上对拍。
+
+## 待办
+
+- [ ] 迁移六号首仓/加仓/冷却/选池逻辑到 `strategy/`（逐函数对齐线上 v7.7.x）
+- [ ] 多币并行：按币分片多进程，合并回合流（沿用 16 核分片方式，参数走环境变量）
+- [ ] `parity/`：fills.csv 同窗口逐笔比价/量/时刻
+- [ ] 资金费、滑点模型（ticks aggTrades 窗口）接入
