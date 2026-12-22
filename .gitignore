@@ -6,3 +6,5 @@ data_local/
 
 # 目录内已有的用户资料，不纳入框架提交
 策略备份/
+
+parity/data/*.zip
