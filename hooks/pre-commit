@@ -1,0 +1,12 @@
+#!/bin/sh
+# 引擎变更日志门禁：暂存区改了引擎代码但没改 CHANGELOG.md，直接拒绝提交。
+# 源文件在 hooks/pre-commit，更新后复制到 .git/hooks/pre-commit 生效。
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+engine=$(printf '%s\n' "$staged" | grep -E '^(core/|data/|strategy/|tests/|parity/.*\.py$|smoke_backtest\.py$)' || true)
+if [ -n "$engine" ] && ! printf '%s\n' "$staged" | grep -qx 'CHANGELOG.md'; then
+  echo "[pre-commit] 拒绝提交：改动涉及引擎代码，但 CHANGELOG.md 未更新。"
+  printf '%s\n' "$engine" | sed 's/^/  改动文件: /'
+  echo "  请在 CHANGELOG.md 顶部追加一条记录（模板见文件开头），再提交。"
+  exit 1
+fi
+exit 0

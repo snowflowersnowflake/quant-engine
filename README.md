@@ -42,6 +42,15 @@ smoke_backtest.py        管线冒烟：BTCUSDT 2026-11 一个最小往返探针
 2. 任何层 exit_ts > entry_ts，跑完自动断言，违例即结果作废；
 3. t 时刻只读 <= t 的数据，指标预热用历史段，禁止回看整段数组；
 4. 口径变更后必须用东京机真实成交窗口（`data/slip/fills.csv`）做线上对拍。
+5. **每次提交只要动了引擎/策略代码，必须在同一 commit 里更新 `CHANGELOG.md`**（新增一条 E-xxx 记录：改动/原因/口径影响/验证/Review 要点），否则 pre-commit 钩子直接拒绝提交。
+
+## 变更日志与 review 流程
+
+- 日志文件：`CHANGELOG.md`（倒序，新记录在最上面，含字段模板）。
+- 门禁钩子：`hooks/pre-commit`，已装到 `.git/hooks/pre-commit`；暂存区含 `core/ data/ strategy/ tests/ parity/*.py smoke_backtest.py` 而没改 `CHANGELOG.md` 时拒绝提交。
+  换机器/重 clone 后执行一次：`Copy-Item hooks\pre-commit .git\hooks\pre-commit -Force`。
+- 远端：`https://github.com/snowflowersnowflake/quant-engine.git`（`origin`，分支 `main`）。
+- 提交信息格式：`<类型>: <一句话改动> | E-xxx`，例如 `fix: 费率改为实盘档位 | E-001`。
 
 ## 费率口径（已按实盘校准）
 
