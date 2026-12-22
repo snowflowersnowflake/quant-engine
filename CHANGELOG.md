@@ -28,7 +28,7 @@
 
 ---
 
-## E-006 | 2026-12-22 | `待回填` | feat: 回测器支持任意日期区间（--start/--end，别名 --data-start/--data-end）
+## E-006 | 2026-12-22 | `ea39c3b` | feat: 回测器支持任意日期区间（--start/--end，别名 --data-start/--data-end）
 
 - **改动**：
   - `run_multi.py`：
