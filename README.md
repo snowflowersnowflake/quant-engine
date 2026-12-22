@@ -36,6 +36,29 @@ smoke_backtest.py        管线冒烟：BTCUSDT 2026-11 一个最小往返探针
 
 预期：43200 根 bar，1 笔探针往返，不变量违例 0，期末权益扣 taker 手续费。
 
+## JupyterLab 与全池多进程回测
+
+```powershell
+# 启动（notebook-dir 指向框架根；内核选 Quant Engine (.venv)）
+.venv\Scripts\python.exe -m jupyter lab --notebook-dir="C:\Users\29331\Desktop\量化人机协同\开源回测框架"
+```
+
+- `notebooks/quickstart.ipynb`：单币回测 + 累计盈亏图 + 全池多进程调用示例
+- `strategy/simple_ma_cross.py`：1m 双均线（10/30）示范策略（仅做多，非六号策略）
+- `run_multi.py`：全池多进程回测（按币种分片，默认 16 进程）
+
+```powershell
+.venv\Scripts\python.exe run_multi.py --months 2026-11 --workers 16              # 全池
+.venv\Scripts\python.exe run_multi.py --months 2026-11 --limit 20 --workers 16   # 先跑 20 个
+.venv\Scripts\python.exe run_multi.py --months 2026-10,2026-11 --symbols BTCUSDT,ETHUSDT
+```
+
+结果落 `results/ma_cross_<月份>.csv`（一币一行：trades/pnl/win_rate/violations/...）。
+数据源默认 `data/一分钟K线_全币池近一年`（529 币，2025-01 ~ 2026-11），`--zip-root` 可改。
+
+> 为什么用多进程：NautilusTrader 一个进程只能有一个引擎实例（全局单例），且 Python 回调受 GIL 限制；
+> 所以按币种分片到多个子进程，16 核并行。
+
 ## 铁律
 
 1. 任何成交时刻 >= 信号 bar 收盘时刻；

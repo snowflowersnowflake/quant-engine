@@ -28,6 +28,33 @@
 
 ---
 
+## E-005 | 2026-12-22 | `待回填` | feat: JupyterLab + 1m 双均线示范策略 + 全池多进程回测
+
+- **改动**：
+  - 新增 `strategy/simple_ma_cross.py`：1m 双均线金叉做多 / 死叉平多（fast=10, slow=30，固定数量市价单，仅做多）。
+  - 新增 `run_multi.py`：全池多进程回测运行器（`ProcessPoolExecutor`，按币种分片，默认 CPU 核数），输出 `results/ma_cross_<月份>.csv`。
+  - 新增 `notebooks/quickstart.ipynb`：JupyterLab 交互入口（单币回测 + 累计盈亏图 + 全池多进程调用）。
+  - `requirements.txt` 加 `jupyterlab>=4.0`、`matplotlib>=3.8`；`.gitignore` 加 `.ipynb_checkpoints/`。
+- **原因**：用户要求在本地用 `data/一分钟K线_全币池近一年`（529 币 × 23 个月）搭建 JupyterLab 在线写策略环境，并配一个最简单的分钟级策略、每次运行多进程加速。
+- **口径影响**：无（示范策略，不涉及六号基线口径）；每币按首根收盘价折算约 20 USDT 名义的固定数量（`min(max(round(20/close,3),0.001),1e6)`），仅为本 demo 规避最小名义额限制。
+- **验证**：
+  - 单币 BTCUSDT 2026-11：899 回合，PnL −73.47 U（5bp taker 手续费），不变量 0 违例；
+  - 20 币试跑（16 进程）：20/20 成功，15,765 回合，0 违例，用时 63 s；
+  - notebook `nbconvert --execute` 全流程通过；
+  - 修复过一个 bug：平仓信号覆盖了 `_entry_signal_ts`，导致 1792 回合全报"成交早于信号"；已改为仅开仓时写 signal_ts（修后 0 违例）。
+- **Review 要点**：
+  1. `strategy/simple_ma_cross.py` 的 `on_bar` / `on_order_filled` 状态机与 `_pending` 锁；
+  2. `run_multi.py` 的进程分片与逐币 summary（`with_rounds` 仅 notebook 单币用）；
+  3. 多进程不是多线程的原因（Nautilus 引擎单例 + GIL）。
+
+## E-004 | 2026-12-22 | `71a6bfc` | chore: 忽略本地 策略池/ 与 K线数据目录
+
+- **改动**：`.gitignore` 追加 `策略池/`、`data/一分钟K线_全币池近一年/`。
+- **原因**：本地备份与 K 线数据体积大、可重新获取，不入库。
+- **口径影响**：无。
+- **验证**：`git status -sb` 干净。
+- **Review 要点**：无。
+
 ## E-002 | 2026-12-22 | `c31ff0f` | chore: 对拍日包 zip 不进 git
 
 - **改动**：`.gitignore` 追加 `parity/data/*.zip`；`git rm --cached` 移除 20 个已入库的日包 zip（工作区文件保留）。
