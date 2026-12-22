@@ -50,3 +50,41 @@
 - 重放统一用市价单，maker 腿（12-20 有 120 笔）必然记 5bp；真实的 2bp maker 成本要等
   第二阶段"限价单重放"（策略挂单价 + bar 穿透判定）才对得上。
 - 1m 粒度天花板：价差 20% 振幅是分钟级必然的漂移，要再收紧必须上逐笔（aggTrades/ticks）重放。
+
+---
+
+## 官方示例策略对拍（`parity/official_cmp.py`）
+
+用 NautilusTrader 包自带的官方示例策略 `nautilus_trader.examples.strategies.ema_cross.EMACross`（未改一行）跑我们的数据/引擎，对照我们自己按同样 EMA(10/20) 信号规则写的实现（EMA 用 pandas `ewm(span, adjust=False)` 预先算，不依赖引擎内指标），再给一档裸引擎参照。
+
+```powershell
+.\.venv\Scripts\python.exe parity\official_cmp.py BTCUSDT 2026-11
+.\.venv\Scripts\python.exe parity\official_cmp.py ETHUSDT 2026-11
+```
+
+三种跑法（同一份 1m bars、同一 BarType、同 0.001 手市价单、`close_positions_on_stop=True`）：
+
+| 代号 | 策略 | 引擎装配 |
+| --- | --- | --- |
+| A `official` | 官方 `EMACross` 原样 | `core.engine.build_engine`（5/2bp、8x、2000U） |
+| B `precomp` | 我们的实现（pandas 预计算信号） | 同上 |
+| C `vanilla` | 官方 `EMACross` 原样 | 裸 `BacktestEngine`（leverage 1、零费率、2000U） |
+
+### 结果（2026-11，BTCUSDT / ETHUSDT）
+
+| 项目 | BTCUSDT 2026-11 | ETHUSDT 2026-11 |
+| --- | --- | --- |
+| bars | 43,200 | 43,200 |
+| A fills / positions | 4,020 / 2,010 | 4,208 / 2,104 |
+| A 净盈亏 | −138.0487 | −4.5153 |
+| A 手续费合计 | 136.1028 | 4.0615 |
+| B fills / positions / 净盈亏 | 4,020 / 2,010 / −138.0487 | 4,208 / 2,104 / −4.5153 |
+| C fills / 净盈亏 | 4,020 / −1.9459 | 4,208 / −0.4538 |
+
+- **A vs B（官方实现 vs 我们实现）**：逐笔成交全部一致 —— 成交时刻 `ts_last`、方向、数量、成交价、流动性角色（TAKER）、是否 reduce_only、手续费逐项相同，**PASS**。
+- **A vs C（我们的引擎参数 vs 裸引擎默认）**：逐笔成交序列完全一致，**PASS** —— 费率/杠杆/保证金/精度设置只影响记账与盈亏，不影响撮合路径与成交价。
+- **费率核对**：`pnl(A) − pnl(C)` 恰好等于 A 的手续费合计，误差 0.000000（BTC −136.10282 vs 136.10282；ETH −4.06146 vs 4.06146）。
+- 首轮 B 少一笔的原因不是逻辑差：B 没写 `on_stop` 的收盘平仓，补上后完全一致；这本身也验证了官方 `close_positions_on_stop=True` 会挂一笔 reduce_only 市价单在最后一根 bar 收盘平掉残仓。
+
+结果文件：`parity/data/official_cmp_<SYMBOL>_<YYYY-MM>.json`。
+注意：这不是「跑官方 GitHub 仓库的 pytest 套件」（那是测引擎本身的单测，不随 pip 包发布），而是「官方示例策略在本框架下的输出」与「我们独立实现的同信号」的一致性核对。

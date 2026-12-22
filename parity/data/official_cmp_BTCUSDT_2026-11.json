@@ -1,0 +1,71 @@
+{
+  "symbol": "BTCUSDT",
+  "month": "2026-11",
+  "bars": 43200,
+  "fast": 10,
+  "slow": 20,
+  "trade_size": "0.001",
+  "runs": {
+    "official": {
+      "fills": 4020,
+      "positions": 2010,
+      "realized_pnl": -138.04872115,
+      "total_comm": 136.10282115,
+      "end_balance": 1999861.95127885,
+      "pnl_net": -138.04872115002945,
+      "secs": 33.62
+    },
+    "precomp": {
+      "fills": 4020,
+      "positions": 2010,
+      "realized_pnl": -138.04872115,
+      "total_comm": 136.10282115,
+      "end_balance": 1999861.95127885,
+      "pnl_net": -138.04872115002945,
+      "secs": 36.18
+    },
+    "vanilla": {
+      "fills": 4020,
+      "positions": 2010,
+      "realized_pnl": -1.9459000000000002,
+      "total_comm": 0.0,
+      "end_balance": 1999998.0541,
+      "pnl_net": -1.9458999999333173,
+      "secs": 36.74
+    }
+  },
+  "cmp_official_vs_precomp": {
+    "same_len": true,
+    "len_A": 4020,
+    "len_B": 4020,
+    "exact_match": 4020,
+    "all_cols_equal": {
+      "ts_last": true,
+      "side": true,
+      "qty": true,
+      "px": true,
+      "liq": true,
+      "reduce_only": true
+    },
+    "first_diff": null
+  },
+  "cmp_official_vs_vanilla": {
+    "same_len": true,
+    "len_A": 4020,
+    "len_B": 4020,
+    "exact_match": 4020,
+    "all_cols_equal": {
+      "ts_last": true,
+      "side": true,
+      "qty": true,
+      "px": true,
+      "liq": true,
+      "reduce_only": true
+    },
+    "first_diff": null
+  },
+  "fee_check": {
+    "official_minus_vanilla_pnl": -136.10282115009613,
+    "official_total_comm": 136.10282115
+  }
+}

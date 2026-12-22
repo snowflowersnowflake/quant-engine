@@ -1,0 +1,71 @@
+{
+  "symbol": "ETHUSDT",
+  "month": "2026-11",
+  "bars": 43200,
+  "fast": 10,
+  "slow": 20,
+  "trade_size": "0.001",
+  "runs": {
+    "official": {
+      "fills": 4208,
+      "positions": 2104,
+      "realized_pnl": -4.51530049,
+      "total_comm": 4.06146049,
+      "end_balance": 1999995.48469951,
+      "pnl_net": -4.515300489962101,
+      "secs": 36.89
+    },
+    "precomp": {
+      "fills": 4208,
+      "positions": 2104,
+      "realized_pnl": -4.51530049,
+      "total_comm": 4.06146049,
+      "end_balance": 1999995.48469951,
+      "pnl_net": -4.515300489962101,
+      "secs": 40.63
+    },
+    "vanilla": {
+      "fills": 4208,
+      "positions": 2104,
+      "realized_pnl": -0.45384,
+      "total_comm": 0.0,
+      "end_balance": 1999999.54616,
+      "pnl_net": -0.45384000008925796,
+      "secs": 44.97
+    }
+  },
+  "cmp_official_vs_precomp": {
+    "same_len": true,
+    "len_A": 4208,
+    "len_B": 4208,
+    "exact_match": 4208,
+    "all_cols_equal": {
+      "ts_last": true,
+      "side": true,
+      "qty": true,
+      "px": true,
+      "liq": true,
+      "reduce_only": true
+    },
+    "first_diff": null
+  },
+  "cmp_official_vs_vanilla": {
+    "same_len": true,
+    "len_A": 4208,
+    "len_B": 4208,
+    "exact_match": 4208,
+    "all_cols_equal": {
+      "ts_last": true,
+      "side": true,
+      "qty": true,
+      "px": true,
+      "liq": true,
+      "reduce_only": true
+    },
+    "first_diff": null
+  },
+  "fee_check": {
+    "official_minus_vanilla_pnl": -4.061460489872843,
+    "official_total_comm": 4.06146049
+  }
+}

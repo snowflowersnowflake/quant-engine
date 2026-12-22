@@ -28,6 +28,22 @@
 
 ---
 
+## E-007 | 2026-12-22 | `待回填` | test: 官方 EMACross 示例策略对拍（official vs 自实现 vs 裸引擎）
+
+- **改动**：
+  - 新增 `parity/official_cmp.py`：直接 import 官方 `nautilus_trader.examples.strategies.ema_cross.EMACross`（不改一行），在 `core.engine.build_engine` + 我们的 1m bars 上跑；对照自己写的 `PrecomputedEmaCross`（信号用 pandas `ewm(span, adjust=False)` 外部预计算，不依赖 `register_indicator_for_bars`）；再加一档裸 `BacktestEngine`（leverage 1、零费率）参照。
+  - 新增 `parity/data/official_cmp_{BTCUSDT,ETHUSDT}_2026-11.json`；`parity/README.md` 增加「官方示例策略对拍」章节。
+- **原因**：用户要求用官方自带策略跑我们的数据，和我们的同策略输出对一遍（低成本版官方一致性检验，替代编译 Rust 跑官方 pytest）。
+- **口径影响**：无（未动 `core/`、`data/`、`strategy/`）。
+- **验证**（2026-11 两个币，43,200 bars/币）：
+  - BTCUSDT：A(official) 4,020 fills / 2,010 positions / 净 −138.0487 / 费 136.1028；B(precomp) 完全相同；A vs B 逐笔（ts/side/qty/px/liq/reduce_only）全部一致 PASS；A vs C(vanilla) 成交序列也完全一致 PASS；`pnl(A)−pnl(C) = −136.10282` 恰好 = 手续费，误差 0。
+  - ETHUSDT：A 4,208 fills / 2,104 positions / 净 −4.5153 / 费 4.0615；B 相同 PASS；C 成交一致 PASS；`pnl 差 −4.06146 == 手续费`。
+  - 排查记录：B 首轮少 1 笔，是 B 漏写 `on_stop` 的 `close_positions_on_stop` 平仓（最后一根 bar 一笔 reduce_only BUY），补上后 4,020/4,020 一致；顺带确认官方 EMA 与 pandas `ewm(adjust=False)` 数值完全相等、初始化在第 `period` 根。
+- **Review 要点**：
+  1. 「官方一致」的边界：本对拍证明的是官方示例策略 + 本框架数据/引擎的输出与独立实现的同信号逐笔一致、且引擎参数只影响记账不影响撮合；**没有**跑官方仓库 pytest（需 Rust 编译，测的是 Nautilus 自身）。
+  2. 官方 `EMACross` 的 `request_bars=False`、`subscribe_trade_ticks=False` 是在对拍配置里关掉的（回测态不需要），策略源码未改。
+  3. 对照组 C 用零费率 instrument 副本 `make_zero_fee_instrument`，其余字段与 `make_instrument` 相同。
+
 ## E-006 | 2026-12-22 | `ea39c3b` | feat: 回测器支持任意日期区间（--start/--end，别名 --data-start/--data-end）
 
 - **改动**：
