@@ -28,6 +28,27 @@
 
 ---
 
+## E-006 | 2026-12-22 | `待回填` | feat: 回测器支持任意日期区间（--start/--end，别名 --data-start/--data-end）
+
+- **改动**：
+  - `run_multi.py`：
+    - 新增 `_parse_bound()`、`months_between()`：把 `YYYY-MM-DD` / `YYYY-MM` 区间换算成覆盖月份列表 + UTC 闭区间边界（自动跨月取数）。
+    - `run_symbol(..., start_ts=None, end_ts=None)`：加载月份后按 `ts` 裁剪到闭区间；区间内无数据报错；返回 dict 新增 `range` 字段。
+    - `run_universe(..., start_ts=None, end_ts=None)`：透传裁剪边界。
+    - CLI 新增 `--start/--data-start`、`--end/--data-end`（日期区间，优先于 `--months`）；只给一端时另一端取数据目录的首/末月；输出文件名 tag 改为 `ma_cross_<start>_<end>.csv`。
+  - `notebooks/quickstart.ipynb`：cell1 新增 `START / END` 两个变量，全 notebook（单币回测、累计曲线、多进程命令、结果读回）统一由它们控制。
+  - `README.md`：补日期区间用法与参数说明。
+- **原因**：用户要求「可以任意输入 data-start 和 data-end 控制月份区间，测近几个月」，当时只有整月 `--months`。
+- **口径影响**：无（仅截取样本区间，撮合/费率/时间语义未动；整月全量模式的输出与 E-005 完全一致）。
+- **验证**：
+  - `--start 2026-11-20 --end 2026-11-25 --symbols BTCUSDT,ETHUSDT`：bars=17,280（6 天 × 1440 × 2）✓，380 回合，0 违例。
+  - `--data-start 2026-10-25 --data-end 2026-11-03 --symbols BTCUSDT`：months=['2026-10','2026-11']，bars=14,400（10 天 × 1440）✓，295 回合，0 违例。
+  - `nbconvert --execute` 整本 quickstart 跑通。
+- **Review 要点**：
+  1. 区间语义：两端**含端点**、UTC 自然日；`YYYY-MM` 作 end 时取到该月最后一毫秒。
+  2. 只给一端时的默认另一端（数据目录首月/末月）是否接受；
+  3. 区间模式下 `list_symbols` 仍要求币种在区间覆盖的每个月都有 zip（各月完整），部分新币会被排除。
+
 ## E-005 | 2026-12-22 | `4369c8f` | feat: JupyterLab + 1m 双均线示范策略 + 全池多进程回测
 
 - **改动**：

@@ -48,12 +48,18 @@ smoke_backtest.py        管线冒烟：BTCUSDT 2026-11 一个最小往返探针
 - `run_multi.py`：全池多进程回测（按币种分片，默认 16 进程）
 
 ```powershell
-.venv\Scripts\python.exe run_multi.py --months 2026-11 --workers 16              # 全池
+.venv\Scripts\python.exe run_multi.py --months 2026-11 --workers 16              # 全池（整月）
 .venv\Scripts\python.exe run_multi.py --months 2026-11 --limit 20 --workers 16   # 先跑 20 个
 .venv\Scripts\python.exe run_multi.py --months 2026-10,2026-11 --symbols BTCUSDT,ETHUSDT
+
+# 任意日期区间（YYYY-MM-DD 或 YYYY-MM，含端点，自动跨月取数并裁剪；别名 --data-start/--data-end）
+.venv\Scripts\python.exe run_multi.py --start 2026-08-01 --end 2026-11-30 --workers 16   # 近四个月全池
+.venv\Scripts\python.exe run_multi.py --start 2026-10-15 --end 2026-11-15 --limit 50     # 跨月半月
 ```
 
-结果落 `results/ma_cross_<月份>.csv`（一币一行：trades/pnl/win_rate/violations/...）。
+结果落 `results/ma_cross_<月份>.csv`（整月）或 `results/ma_cross_<start>_<end>.csv`（区间）；
+一币一行：symbol/trades/pnl/win_rate/violations/...。`--start/--end` 优先于 `--months`，只给一端时另一端取数据目录首/末月。
+Notebook 里改 cell1 的 `START` / `END` 两个变量即可，全本联动。
 数据源默认 `data/一分钟K线_全币池近一年`（529 币，2025-01 ~ 2026-11），`--zip-root` 可改。
 
 > 为什么用多进程：NautilusTrader 一个进程只能有一个引擎实例（全局单例），且 Python 回调受 GIL 限制；

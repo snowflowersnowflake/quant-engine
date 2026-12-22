@@ -2,8 +2,14 @@
 
 用法：
     .venv\\Scripts\\python.exe run_multi.py --months 2026-11 --workers 16
+    .venv\\Scripts\\python.exe run_multi.py --start 2026-08-01 --end 2026-11-30 --workers 16
+    .venv\\Scripts\\python.exe run_multi.py --start 2026-10-15 --end 2026-11-15 --limit 50
     .venv\\Scripts\\python.exe run_multi.py --months 2026-10,2026-11 --symbols BTCUSDT,ETHUSDT
-    .venv\\Scripts\\python.exe run_multi.py --months 2026-11 --limit 50
+
+日期区间：--start / --end（别名 --data-start / --data-end）支持
+  - YYYY-MM-DD（按天，含端点，自动跨月读取并裁剪）
+  - YYYY-MM（按月）
+  给定 --start/--end 时优先于 --months。只给一端时另一端取数据目录的首/末月。
 
 为什么是「多进程」不是「多线程」：
 - NautilusTrader 引擎内部有全局单例状态，官方明确一个进程只能跑一个引擎实例；
@@ -56,6 +62,51 @@ def list_symbols(months: list[str], zip_root: Path = ZIP_ROOT) -> list[str]:
     return sorted(s for s, ms in scan_symbols(zip_root).items() if want.issubset(ms))
 
 
+def _parse_bound(s: str, is_end: bool) -> pd.Timestamp:
+    """把 'YYYY-MM-DD' 或 'YYYY-MM' 解析成 UTC 时间戳。
+
+    is_end=True 时：'YYYY-MM' -> 该月最后一毫秒；'YYYY-MM-DD' -> 当日 23:59:59.999999999。
+    """
+    s = str(s).strip()
+    if len(s) == 7:  # YYYY-MM
+        p = pd.Period(s, freq="M")
+        return p.end_time.tz_localize("UTC") if is_end else p.start_time.tz_localize("UTC")
+    ts = pd.Timestamp(s).normalize()
+    if is_end:
+        return (ts + pd.Timedelta(days=1) - pd.Timedelta(nanoseconds=1)).tz_localize("UTC")
+    return ts.tz_localize("UTC")
+
+
+def months_between(start: str | None, end: str | None,
+                   zip_root: Path = ZIP_ROOT) -> tuple[list[str], str | None, str | None]:
+    """把日期区间换算成需要读取的月份列表与裁剪边界。
+
+    返回 (months, start_ts, end_ts)：
+    - months：覆盖区间的所有 YYYY-MM（含未在数据目录出现的月份，由 list_symbols 过滤）；
+    - start_ts / end_ts：UTC 的 ISO 字符串，闭区间端点（用于裁剪跨月/半月数据）；都为 None 表示不裁剪。
+    """
+    avail = sorted({m for ms in scan_symbols(zip_root).values() for m in ms})
+    if not avail:
+        raise RuntimeError(f"数据目录没有找到 zip: {zip_root}")
+    if start is None and end is None:
+        return [], None, None
+    if start is None:
+        start = avail[0] + "-01"
+    if end is None:
+        end = avail[-1]
+    st = _parse_bound(start, is_end=False)
+    en = _parse_bound(end, is_end=True)
+    if st > en:
+        raise ValueError(f"--start {start} 晚于 --end {end}")
+    months = []
+    p = st.tz_convert(None).to_period("M")
+    p_end = en.tz_convert(None).to_period("M")
+    while p <= p_end:
+        months.append(p.strftime("%Y-%m"))
+        p += 1
+    return months, st.isoformat(), en.isoformat()
+
+
 def infer_price_precision(symbol: str, month: str, zip_root: Path) -> int:
     """按原始 CSV 里 close 的小数位数推断价格精度（2~8）。"""
     path = zip_root / f"{symbol}-1m-{month}.zip"
@@ -71,9 +122,12 @@ def infer_price_precision(symbol: str, month: str, zip_root: Path) -> int:
 # 单币回测（每个子进程里执行）
 # --------------------------------------------------------------------------- #
 def run_symbol(symbol: str, months: list[str], fast: int = 10, slow: int = 30,
-               zip_root: str | None = None, with_rounds: bool = False) -> dict:
+               zip_root: str | None = None, with_rounds: bool = False,
+               start_ts: str | None = None, end_ts: str | None = None) -> dict:
     """在独立进程里跑一个币的回测，返回汇总 dict（可 pickle）。
 
+    start_ts / end_ts：UTC ISO 字符串的闭区间边界（来自 months_between），用于裁剪到任意日期区间；
+    为 None 则整月全用。
     with_rounds=True 时额外在 `_rounds` 里带逐回合明细（Notebook 画图用），
     多进程池调用时保持 False，避免大对象跨进程传输。
     """
@@ -88,6 +142,7 @@ def run_symbol(symbol: str, months: list[str], fast: int = 10, slow: int = 30,
     zr = Path(zip_root) if zip_root else ZIP_ROOT
     base = {
         "symbol": symbol, "months": ",".join(months), "ok": False,
+        "range": f"{start_ts or ''}~{end_ts or ''}",
         "trades": 0, "pnl": 0.0, "win_rate": 0.0, "fees": 0.0,
         "bars": 0, "signals": 0, "violations": 0, "error": "", "secs": 0.0,
     }
@@ -98,6 +153,15 @@ def run_symbol(symbol: str, months: list[str], fast: int = 10, slow: int = 30,
         frames = [load_1m_frame(symbol, m, zip_root=zr) for m in months]
         df = pd.concat(frames, ignore_index=True)
         df = df.drop_duplicates(subset=["open_time"]).sort_values("open_time").reset_index(drop=True)
+
+        # 任意日期区间裁剪（闭区间：start <= t <= end）
+        if start_ts is not None:
+            df = df[df["ts"] >= pd.Timestamp(start_ts)]
+        if end_ts is not None:
+            df = df[df["ts"] <= pd.Timestamp(end_ts)]
+        df = df.reset_index(drop=True)
+        if df.empty:
+            raise ValueError(f"区间 {start_ts} ~ {end_ts} 内无 K 线")
 
         bar_type = BarType.from_str(f"{symbol}-PERP.BINANCE-1-MINUTE-LAST-EXTERNAL")
         bars = frame_to_bars(df, bar_type, price_precision=prec, size_precision=3)
@@ -140,7 +204,8 @@ def run_symbol(symbol: str, months: list[str], fast: int = 10, slow: int = 30,
 # --------------------------------------------------------------------------- #
 def run_universe(symbols: list[str], months: list[str], workers: int | None = None,
                  fast: int = 10, slow: int = 30, zip_root: str | None = None,
-                 progress: bool = True) -> pd.DataFrame:
+                 progress: bool = True,
+                 start_ts: str | None = None, end_ts: str | None = None) -> pd.DataFrame:
     """多进程按币分片跑完整池子，返回每个币一行的结果表。"""
     workers = workers or (os.cpu_count() or 4)
     rows: list[dict] = []
@@ -148,7 +213,8 @@ def run_universe(symbols: list[str], months: list[str], workers: int | None = No
     total = len(symbols)
     t0 = time.perf_counter()
     with ProcessPoolExecutor(max_workers=workers) as ex:
-        futs = {ex.submit(run_symbol, s, months, fast, slow, zip_root): s for s in symbols}
+        futs = {ex.submit(run_symbol, s, months, fast, slow, zip_root, False, start_ts, end_ts): s
+                for s in symbols}
         for fut in as_completed(futs):
             sym = futs[fut]
             try:
@@ -181,7 +247,11 @@ def summarize(df: pd.DataFrame) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="全池多进程回测（示范策略 SimpleMaCross）")
-    ap.add_argument("--months", default=",".join(DEFAULT_MONTHS), help="逗号分隔，如 2026-10,2026-11")
+    ap.add_argument("--months", default=None, help="逗号分隔，如 2026-10,2026-11（不指定 --start/--end 时生效）")
+    ap.add_argument("--start", "--data-start", dest="start", default=None,
+                    help="起始日期：YYYY-MM-DD 或 YYYY-MM（含）")
+    ap.add_argument("--end", "--data-end", dest="end", default=None,
+                    help="结束日期：YYYY-MM-DD 或 YYYY-MM（含）")
     ap.add_argument("--symbols", default="all", help="all 或逗号分隔的币种列表")
     ap.add_argument("--limit", type=int, default=0, help="只跑前 N 个币（0=全池）")
     ap.add_argument("--workers", type=int, default=0, help="并行进程数（默认=CPU 核数）")
@@ -191,8 +261,16 @@ def main() -> None:
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
-    months = [m.strip() for m in args.months.split(",") if m.strip()]
     zr = Path(args.zip_root) if args.zip_root else ZIP_ROOT
+
+    # 日期区间优先于 --months
+    range_label = ""
+    if args.start or args.end:
+        months, start_ts, end_ts = months_between(args.start, args.end, zr)
+        range_label = f"{args.start or '首'}~{args.end or '末'}"
+    else:
+        months = [m.strip() for m in (args.months or ",".join(DEFAULT_MONTHS)).split(",") if m.strip()]
+        start_ts = end_ts = None
 
     if args.symbols == "all":
         symbols = list_symbols(months, zr)
@@ -202,14 +280,20 @@ def main() -> None:
         symbols = symbols[:args.limit]
 
     workers = args.workers or (os.cpu_count() or 4)
-    print(f"[配置] months={months} symbols={len(symbols)} workers={workers} fast={args.fast} slow={args.slow}")
+    print(f"[配置] range={range_label or '整月'} months={months} symbols={len(symbols)} "
+          f"workers={workers} fast={args.fast} slow={args.slow}")
     t0 = time.perf_counter()
     df = run_universe(symbols, months, workers=workers, fast=args.fast, slow=args.slow,
-                      zip_root=str(zr))
+                      zip_root=str(zr), start_ts=start_ts, end_ts=end_ts)
     dt = time.perf_counter() - t0
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    tag = months[0] if len(months) == 1 else f"{months[0]}_{months[-1]}"
+    if range_label:
+        tag = (args.start or "first").replace("-", "") + "_" + (args.end or "last").replace("-", "")
+    elif len(months) == 1:
+        tag = months[0]
+    else:
+        tag = f"{months[0]}_{months[-1]}"
     out = Path(args.out) if args.out else RESULTS_DIR / f"ma_cross_{tag}.csv"
     df.to_csv(out, index=False, encoding="utf-8-sig")
 
