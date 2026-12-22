@@ -28,7 +28,7 @@
 
 ---
 
-## E-007 | 2026-12-22 | `待回填` | test: 官方 EMACross 示例策略对拍（official vs 自实现 vs 裸引擎）
+## E-007 | 2026-12-22 | `0038539` | test: 官方 EMACross 示例策略对拍（official vs 自实现 vs 裸引擎）
 
 - **改动**：
   - 新增 `parity/official_cmp.py`：直接 import 官方 `nautilus_trader.examples.strategies.ema_cross.EMACross`（不改一行），在 `core.engine.build_engine` + 我们的 1m bars 上跑；对照自己写的 `PrecomputedEmaCross`（信号用 pandas `ewm(span, adjust=False)` 外部预计算，不依赖 `register_indicator_for_bars`）；再加一档裸 `BacktestEngine`（leverage 1、零费率）参照。
